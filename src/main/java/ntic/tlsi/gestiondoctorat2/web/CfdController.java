@@ -171,49 +171,38 @@ public class CfdController extends BaseController{
                 "Legacy paper and correction preparation is retired; use /cfd/enrollmentPapers");
     }
 
+    /**
+     * Historical Candidate-wide result screens cannot safely represent
+     * per-competition snapshots or deterministic subject order.
+     */
     @GetMapping("/ResultatCandidats")
-    public String ResultatCandidats(Model model,
-                                    @RequestParam(name = "page", defaultValue = "0") int page,
-                                    @RequestParam(name = "size", defaultValue = "5") int size,
-                                    @RequestParam(name = "keyword", defaultValue = "") String keyword) {
-        List<Candidat> candidatsWithNonNullCode = new ArrayList<>();
-        candidatRepo.findAllBy().forEach(candidat -> {
-            String code = candidat.getCode();
-            if (code != null) {
-                candidatsWithNonNullCode.add(candidat);
-            }
-        });
-
-        Page<Candidat> pageCandidats = new PageImpl<>(candidatsWithNonNullCode, PageRequest.of(page, size), candidatsWithNonNullCode.size());
-        model.addAttribute("ListCandidats", pageCandidats.getContent());
-        model.addAttribute("pages", new int[pageCandidats.getTotalPages()]);
-        model.addAttribute("currentPage", page);
-        model.addAttribute("keyword", keyword);
-
-        return "cfdResultatsCandidats";
+    @PreAuthorize("hasRole('ROLE_CFD')")
+    public String legacyResultsPage() {
+        return "redirect:/cfd/enrollmentResults";
     }
 
-
-
-
-
-
     @PostMapping("/CalculResultat")
-    public String CalculResultat() {
-        resultService.calculateResults();
-        return "redirect:/cfd/ResultatCandidats";
+    @PreAuthorize("hasRole('ROLE_CFD')")
+    public String legacyCalculateResults() {
+        throw retiredResults();
     }
 
     @PostMapping("/SetPostForTopCandidates")
-    public String setPostForTopCandidates() {
-        resultService.rankCandidates();
-        return "redirect:/cfd/ResultatCandidats";
+    @PreAuthorize("hasRole('ROLE_CFD')")
+    public String legacyRankResults() {
+        throw retiredResults();
     }
 
     @PostMapping("/PublishResults")
-    public String publishResults() {
-        resultService.publishResults();
-        return "redirect:/cfd/ResultatCandidats";
+    @PreAuthorize("hasRole('ROLE_CFD')")
+    public String legacyPublishResults() {
+        throw retiredResults();
+    }
+
+    private org.springframework.web.server.ResponseStatusException retiredResults() {
+        return new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.GONE,
+                "Legacy Candidate-wide results are retired; use /cfd/enrollmentResults");
     }
 
     @GetMapping("/getCFDs")
