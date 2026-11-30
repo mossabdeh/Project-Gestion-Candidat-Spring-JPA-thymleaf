@@ -34,6 +34,75 @@ class EnrollmentAnonymizationTests {
     @Autowired private EnrollmentExamPaperRepo papers;
     @Autowired private MockMvc mvc;
 
+    @Autowired private ntic.tlsi.gestiondoctorat2.service.CompetitionEnrollmentService registration;
+    @Autowired private ntic.tlsi.gestiondoctorat2.service.EnrollmentExamPreparationService preparation;
+
+    @Test
+    void closingBoundaryIsInclusiveForPreparation() {
+        var close = java.time.LocalDateTime.of(2030, 1, 1, 12, 0);
+        InfoConcour comp = new InfoConcour();
+        comp.setRegistrationOpensAt(close.minusDays(1));
+        comp.setRegistrationClosesAt(close);
+        assertFalse(comp.registrationClosedForPreparation(close.minusDays(2)));
+        assertFalse(comp.registrationClosedForPreparation(close.minusNanos(1)));
+        assertTrue(comp.registrationClosedForPreparation(close));
+        assertTrue(comp.registrationClosedForPreparation(close.plusNanos(1)));
+    }
+
+    @Test
+    void prematureAllocationDoesNotFreezeOpenRegistration() {
+        var now = java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Paris"));
+        InfoConcour comp = new InfoConcour(2, "Open registration", Matier.ALGO, Matier.EDL,
+                Date.from(Instant.now().plusSeconds(3 * 86400)));
+        comp.setRegistrationOpensAt(now.minusHours(1));
+        comp.setRegistrationClosesAt(now.plusHours(1));
+        competitions.saveAndFlush(comp);
+        Candidat first = candidate();
+        Candidat second = candidate();
+        registration.register(comp.getId(), first.getUsername());
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT,
+                assertThrows(ResponseStatusException.class, () -> codes.assignCodes(comp.getId())).getStatusCode());
+        assertEquals(CompetitionPhase.REGISTRATION, comp.effectivePhase());
+        assertNull(enrollments.findByCompetition_IdAndCandidate_Username(comp.getId(), first.getUsername())
+                .orElseThrow().getAnonymousCode());
+        registration.register(comp.getId(), second.getUsername());
+        assertTrue(registration.isRegistered(comp.getId(), second.getUsername()));
+    }
+
+    @Test
+    void preparationRejectsOpenWindowEvenWithPreviouslyAssignedCodes() {
+        var now = java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Paris"));
+        InfoConcour comp = new InfoConcour(2, "Open registration", Matier.ALGO, Matier.EDL,
+                Date.from(Instant.now().plusSeconds(3 * 86400)));
+        comp.setRegistrationOpensAt(now.minusHours(1));
+        comp.setRegistrationClosesAt(now.plusHours(1));
+        competitions.saveAndFlush(comp);
+        CompetitionEnrollment enrolled = new CompetitionEnrollment(comp, candidate());
+        enrolled.assignAnonymousCode("0000123");
+        enrollments.saveAndFlush(enrolled);
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT,
+                assertThrows(ResponseStatusException.class, () -> preparation.initializePapers(comp.getId())).getStatusCode());
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT,
+                assertThrows(ResponseStatusException.class, () -> preparation.initializeCorrections(comp.getId())).getStatusCode());
+        assertTrue(papers.findByEnrollment_Id(enrolled.getId()).isEmpty());
+    }
+
+    @Test
+    void closedWindowAllowsCodeAllocationAndRetry() {
+        var now = java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Paris"));
+        InfoConcour comp = new InfoConcour(2, "Closed registration", Matier.ALGO, Matier.EDL, new Date());
+        comp.setRegistrationOpensAt(now.minusDays(2));
+        comp.setRegistrationClosesAt(now.minusDays(1));
+        competitions.saveAndFlush(comp);
+        CompetitionEnrollment enrolled = enrollments.saveAndFlush(new CompetitionEnrollment(comp, candidate()));
+        assertEquals(1, codes.assignCodes(comp.getId()));
+        String code = enrolled.getAnonymousCode();
+        assertNotNull(code);
+        assertEquals(0, codes.assignCodes(comp.getId()));
+        assertEquals(code, enrolled.getAnonymousCode());
+        assertEquals(2, preparation.initializePapers(comp.getId()));
+    }
+
     @Test
     void repeatedAllocationPreservesCodesAndDoesNotUpdateLegacyCandidateCode() {
         InfoConcour competition = competition(false);
