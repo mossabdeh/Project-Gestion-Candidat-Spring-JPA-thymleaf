@@ -146,6 +146,40 @@ class CandidateResultsPublicationTests {
     }
 
     @Test
+    @WithMockUser(roles = "CFD")
+    void legacyResultActionsAreGoneAndDoNotChangeCandidateOrCompetition() throws Exception {
+        InfoConcour comp = competition(1);
+        Candidat candidate = candidate("legacy-blocked");
+        candidate.setMoyenneGeneral(7.5);
+        candidates.saveAndFlush(candidate);
+        for (String endpoint : java.util.List.of("/cfd/CalculResultat",
+                "/cfd/SetPostForTopCandidates", "/cfd/PublishResults")) {
+            mvc.perform(post(endpoint).with(csrf())).andExpect(status().isGone());
+        }
+        entityManager.flush();
+        assertNull(comp.getResultsPublishedAt());
+        assertEquals(7.5, candidates.findCandidatOptionalById(candidate.getId())
+                .orElseThrow().getMoyenneGeneral());
+        assertFalse(candidate.isGetPoste());
+    }
+
+    @Test
+    @WithMockUser(roles = "CFD")
+    void legacyResultPageRedirectsToCompetitionScopedPublication() throws Exception {
+        mvc.perform(get("/cfd/ResultatCandidats"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/cfd/enrollmentResults"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ENSEIGNANT")
+    void teacherCannotAccessRetiredCfdResultRoutes() throws Exception {
+        mvc.perform(get("/cfd/ResultatCandidats")).andExpect(status().isForbidden());
+        mvc.perform(post("/cfd/PublishResults").with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @WithMockUser(roles = "CANDIDAT")
     void candidateCannotPublishResults() throws Exception {
         mvc.perform(post("/cfd/PublishResults").with(csrf()))

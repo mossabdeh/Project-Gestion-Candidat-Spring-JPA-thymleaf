@@ -105,6 +105,50 @@ class EnrollmentResultPublicationTests {
     }
 
     @Test
+    void publicationRejectsInvalidPrecisionWithoutCreatingSnapshots() {
+        InfoConcour comp = competition(1);
+        registration(comp, candidate(), "0000042", 12, 12, 10, 10);
+        EnrollmentExamPaper first = papers.findByEnrollment_Competition_IdOrderByIdAsc(comp.getId())
+                .stream().filter(p -> p.getSubject() == Matier.ALGO).findFirst().orElseThrow();
+        // Simulate malformed persisted data bypassing the validated grading service.
+        var marker = corrections.findByPaper_IdOrderByIdAsc(first.getId()).get(0);
+        org.springframework.test.util.ReflectionTestUtils.setField(marker, "grade", 12.345);
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT,
+                assertThrows(ResponseStatusException.class,
+                        () -> publication.publish(comp.getId())).getStatusCode());
+        assertNull(comp.getResultsPublishedAt());
+        assertFalse(snapshots.existsByEnrollment_Competition_Id(comp.getId()));
+    }
+
+    @Test
+    void publicationRejectsConflictedExaminersEvenWhenScoresAreComplete() {
+        InfoConcour comp = competition(1);
+        Candidat candidate = candidate();
+        CompetitionEnrollment enrollment = registration(comp, candidate, "0000043", 12, 12, 10, 10);
+        EnrollmentExamPaper paper = papers.findByEnrollment_Id(enrollment.getId()).stream()
+                .filter(p -> p.getSubject() == Matier.ALGO).findFirst().orElseThrow();
+        var examiner = corrections.findByPaper_IdOrderByIdAsc(paper.getId()).get(0).getTeacher();
+        examiner.setEmail(candidate.getEmail());
+        teachers.saveAndFlush(examiner);
+
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT,
+                assertThrows(ResponseStatusException.class,
+                        () -> publication.publish(comp.getId())).getStatusCode());
+        assertNull(comp.getResultsPublishedAt());
+        assertFalse(snapshots.existsByEnrollment_Competition_Id(comp.getId()));
+    }
+
+    @Test
+    void publishedResultsDoNotAllowFreshMutablePreview() {
+        InfoConcour comp = competition(1);
+        registration(comp, candidate(), "0000044", 12, 12, 10, 10);
+        assertEquals(1, publication.publish(comp.getId()));
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT,
+                assertThrows(ResponseStatusException.class,
+                        () -> publication.preview(comp.getId())).getStatusCode());
+    }
+
+    @Test
     void publishedEnrollmentDoesNotLeakHistoricalOrOtherCandidateGrades() {
         Candidat participant = candidate();
         InfoConcour previous = competition(1);
