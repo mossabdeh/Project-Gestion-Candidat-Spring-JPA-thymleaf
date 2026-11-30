@@ -33,6 +33,10 @@ public class EnrollmentResultPublicationService {
     public List<PreviewRow> preview(Long competitionId) {
         InfoConcour competition = competitions.findById(competitionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));
+        if (competition.effectivePhase() == CompetitionPhase.PUBLISHED
+                || snapshots.existsByEnrollment_Competition_Id(competitionId)) {
+            throw conflict("Published results must be read from the immutable snapshot");
+        }
         return scoreAll(competition).stream().map(r ->
                 new PreviewRow(r.enrollment.getAnonymousCode(), r.first, r.second,
                         r.overall, r.rank, r.admitted)).toList();
@@ -121,10 +125,10 @@ public class EnrollmentResultPublicationService {
         double total = 0;
         for (EnrollmentExamCorrection mark : marks) {
             Double grade = mark.getGrade();
-            if (mark.getTeacher() == null ||
-                    mark.getTeacher().getSpecialite() != paper.getSubject() ||
-                    !markers.add(mark.getTeacher().getId()) ||
-                    grade == null || !Double.isFinite(grade) || grade < 0 || grade > 20) {
+            if (!ExaminerEligibility.canMark(mark.getTeacher(), paper)
+                    || !markers.add(mark.getTeacher().getId())
+                    || grade == null || !Double.isFinite(grade) || grade < 0 || grade > 20
+                    || java.math.BigDecimal.valueOf(grade).stripTrailingZeros().scale() > 2) {
                 throw conflict("Incomplete, unauthorized, or invalid grades");
             }
             total += grade;
