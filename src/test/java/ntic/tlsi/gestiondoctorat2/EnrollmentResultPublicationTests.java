@@ -110,10 +110,14 @@ class EnrollmentResultPublicationTests {
         registration(comp, candidate(), "0000042", 12, 12, 10, 10);
         EnrollmentExamPaper first = papers.findByEnrollment_Competition_IdOrderByIdAsc(comp.getId())
                 .stream().filter(p -> p.getSubject() == Matier.ALGO).findFirst().orElseThrow();
-        // Simulate malformed persisted legacy data rather than going through validated grade entry.
+        // Simulate malformed persisted data bypassing the validated grading service.
         var marker = corrections.findByPaper_IdOrderByIdAsc(first.getId()).get(0);
-        marker.recordGrade(12.34);
-        assertEquals(1, publication.preview(comp.getId()).size());
+        org.springframework.test.util.ReflectionTestUtils.setField(marker, "grade", 12.345);
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT,
+                assertThrows(ResponseStatusException.class,
+                        () -> publication.publish(comp.getId())).getStatusCode());
+        assertNull(comp.getResultsPublishedAt());
+        assertFalse(snapshots.existsByEnrollment_Competition_Id(comp.getId()));
     }
 
     @Test
