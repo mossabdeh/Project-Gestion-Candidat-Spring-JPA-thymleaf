@@ -71,6 +71,16 @@ public class InfoConcour {
         DateConcour = dateConcour;
     }
 
+    /** Closing is exclusive for registration and inclusive for preparation.
+     * Legacy competitions with no window already reject all registrations.
+     */
+    public boolean registrationClosedForPreparation(LocalDateTime now) {
+        if (registrationOpensAt == null && registrationClosesAt == null) return true;
+        return registrationOpensAt != null && registrationClosesAt != null
+                && registrationOpensAt.isBefore(registrationClosesAt)
+                && !now.isBefore(registrationClosesAt);
+    }
+
     @AssertTrue(message = "Registration must open before it closes, no later than the exam day")
     public boolean isRegistrationWindowValid() {
         if (registrationOpensAt == null && registrationClosesAt == null) return true; // legacy records

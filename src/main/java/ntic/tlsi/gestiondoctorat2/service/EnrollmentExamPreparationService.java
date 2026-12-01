@@ -172,6 +172,10 @@ public class EnrollmentExamPreparationService {
         if (competition.effectivePhase() == CompetitionPhase.PUBLISHED) {
             throw conflict("Published competition cannot be prepared");
         }
+        if (!competition.registrationClosedForPreparation(
+                java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Paris")))) {
+            throw conflict("Registration must close before exam preparation");
+        }
         return competition;
     }
 

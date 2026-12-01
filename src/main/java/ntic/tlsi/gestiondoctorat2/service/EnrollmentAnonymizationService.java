@@ -45,6 +45,12 @@ public class EnrollmentAnonymizationService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is closed for code allocation");
         }
 
+        if (!competition.registrationClosedForPreparation(
+                java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Paris")))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Registration must close before assigning anonymous codes");
+        }
+
         List<CompetitionEnrollment> registered = enrollments.findByCompetition_IdOrderByIdAsc(competitionId);
         // Preserve idempotent retries after preparation while prohibiting new code issuance.
         if (papers.existsByEnrollment_Competition_Id(competitionId)
