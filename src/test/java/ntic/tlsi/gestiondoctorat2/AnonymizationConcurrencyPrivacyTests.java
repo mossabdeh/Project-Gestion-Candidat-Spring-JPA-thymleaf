@@ -40,6 +40,7 @@ class AnonymizationConcurrencyPrivacyTests {
     @Autowired EnrollmentExamPaperRepo papers;
     @Autowired EnrollmentExamCorrectionRepo corrections;
     @Autowired MockMvc mvc;
+    @Autowired VDRepo viceDeans;
 
     @Test
     void simultaneousCodeAllocationsAreUniqueAndIdempotent() throws Exception {
@@ -53,7 +54,7 @@ class AnonymizationConcurrencyPrivacyTests {
         try {
             Callable<Integer> allocate = () -> {
                 start.await();
-                return anonymization.assignCodes(competition.getId());
+                return anonymization.assignCodes(competition.getId(), "concurrency-vice-dean");
             };
             Future<Integer> first = pool.submit(allocate);
             Future<Integer> second = pool.submit(allocate);
@@ -68,7 +69,7 @@ class AnonymizationConcurrencyPrivacyTests {
         assertEquals(4, codes.size());
         assertTrue(codes.stream().allMatch(code -> code != null && code.matches("[0-9]{7}")));
         assertEquals(4, Set.copyOf(codes).size());
-        assertEquals(0, anonymization.assignCodes(competition.getId()));
+        assertEquals(0, anonymization.assignCodes(competition.getId(), "concurrency-vice-dean"));
         assertEquals(codes, enrollments.findByCompetition_IdOrderByIdAsc(competition.getId())
                 .stream().map(CompetitionEnrollment::getAnonymousCode).toList());
     }
@@ -98,7 +99,12 @@ class AnonymizationConcurrencyPrivacyTests {
     }
 
     private InfoConcour competition() {
-        return competitions.saveAndFlush(new InfoConcour(2, "Privacy", Matier.ALGO, Matier.EDL, new Date()));
+        VD owner = viceDeans.findByUsername("concurrency-vice-dean").map(VD.class::cast).orElseGet(() ->
+                viceDeans.saveAndFlush(new VD("concurrency-vice-dean", "test-password-12345",
+                        "concurrency-vd@example.test", "Vice", "Dean", Role.VD, new Date())));
+        InfoConcour competition = new InfoConcour(2, "Privacy", Matier.ALGO, Matier.EDL, new Date());
+        competition.setVd(owner);
+        return competitions.saveAndFlush(competition);
     }
 
     private Candidat candidate() {
