@@ -33,6 +33,7 @@ class EnrollmentAnonymizationTests {
     @Autowired private CandidatRepo candidates;
     @Autowired private EnrollmentExamPaperRepo papers;
     @Autowired private MockMvc mvc;
+    @Autowired private VDRepo viceDeans;
 
     @Autowired private ntic.tlsi.gestiondoctorat2.service.CompetitionEnrollmentService registration;
     @Autowired private ntic.tlsi.gestiondoctorat2.service.EnrollmentExamPreparationService preparation;
@@ -56,12 +57,13 @@ class EnrollmentAnonymizationTests {
                 Date.from(Instant.now().plusSeconds(3 * 86400)));
         comp.setRegistrationOpensAt(now.minusHours(1));
         comp.setRegistrationClosesAt(now.plusHours(1));
+        comp.setVd(owner("vice-dean"));
         competitions.saveAndFlush(comp);
         Candidat first = candidate();
         Candidat second = candidate();
         registration.register(comp.getId(), first.getUsername());
         assertEquals(org.springframework.http.HttpStatus.CONFLICT,
-                assertThrows(ResponseStatusException.class, () -> codes.assignCodes(comp.getId())).getStatusCode());
+                assertThrows(ResponseStatusException.class, () -> codes.assignCodes(comp.getId(), "vice-dean")).getStatusCode());
         assertEquals(CompetitionPhase.REGISTRATION, comp.effectivePhase());
         assertNull(enrollments.findByCompetition_IdAndCandidate_Username(comp.getId(), first.getUsername())
                 .orElseThrow().getAnonymousCode());
@@ -76,6 +78,7 @@ class EnrollmentAnonymizationTests {
                 Date.from(Instant.now().plusSeconds(3 * 86400)));
         comp.setRegistrationOpensAt(now.minusHours(1));
         comp.setRegistrationClosesAt(now.plusHours(1));
+        comp.setVd(owner("vice-dean"));
         competitions.saveAndFlush(comp);
         CompetitionEnrollment enrolled = new CompetitionEnrollment(comp, candidate());
         enrolled.assignAnonymousCode("0000123");
@@ -93,12 +96,13 @@ class EnrollmentAnonymizationTests {
         InfoConcour comp = new InfoConcour(2, "Closed registration", Matier.ALGO, Matier.EDL, new Date());
         comp.setRegistrationOpensAt(now.minusDays(2));
         comp.setRegistrationClosesAt(now.minusDays(1));
+        comp.setVd(owner("vice-dean"));
         competitions.saveAndFlush(comp);
         CompetitionEnrollment enrolled = enrollments.saveAndFlush(new CompetitionEnrollment(comp, candidate()));
-        assertEquals(1, codes.assignCodes(comp.getId()));
+        assertEquals(1, codes.assignCodes(comp.getId(), "vice-dean"));
         String code = enrolled.getAnonymousCode();
         assertNotNull(code);
-        assertEquals(0, codes.assignCodes(comp.getId()));
+        assertEquals(0, codes.assignCodes(comp.getId(), "vice-dean"));
         assertEquals(code, enrolled.getAnonymousCode());
         assertEquals(2, preparation.initializePapers(comp.getId()));
     }
@@ -111,7 +115,7 @@ class EnrollmentAnonymizationTests {
         CompetitionEnrollment a = enrollments.saveAndFlush(new CompetitionEnrollment(competition, first));
         CompetitionEnrollment b = enrollments.saveAndFlush(new CompetitionEnrollment(competition, second));
 
-        assertEquals(2, codes.assignCodes(competition.getId()));
+        assertEquals(2, codes.assignCodes(competition.getId(), "vice-dean"));
         assertEquals(CompetitionPhase.PREPARATION, competition.effectivePhase());
         String firstCode = a.getAnonymousCode();
         String secondCode = b.getAnonymousCode();
@@ -119,7 +123,7 @@ class EnrollmentAnonymizationTests {
         assertEquals(7, firstCode.length());
         assertTrue(firstCode.matches("[0-9]{7}"));
         assertNotEquals(firstCode, secondCode);
-        assertEquals(0, codes.assignCodes(competition.getId()));
+        assertEquals(0, codes.assignCodes(competition.getId(), "vice-dean"));
         assertEquals(firstCode, a.getAnonymousCode());
         assertEquals(secondCode, b.getAnonymousCode());
         assertNull(first.getCode());
@@ -142,7 +146,7 @@ class EnrollmentAnonymizationTests {
 
         assertEquals("0123456", old.getAnonymousCode());
         assertEquals("0123456", current.getAnonymousCode());
-        assertEquals(0, codes.assignCodes(second.getId()));
+        assertEquals(0, codes.assignCodes(second.getId(), "vice-dean"));
     }
 
     @Test
@@ -151,12 +155,12 @@ class EnrollmentAnonymizationTests {
         enrollments.saveAndFlush(new CompetitionEnrollment(published, candidate()));
         assertEquals(org.springframework.http.HttpStatus.CONFLICT,
                 assertThrows(ResponseStatusException.class,
-                    () -> codes.assignCodes(published.getId())).getStatusCode());
+                    () -> codes.assignCodes(published.getId(), "vice-dean")).getStatusCode());
 
         InfoConcour previous = competition(false);
         enrollments.saveAndFlush(new CompetitionEnrollment(previous, candidate()));
         competition(false);
-        assertEquals(1, codes.assignCodes(previous.getId()));
+        assertEquals(1, codes.assignCodes(previous.getId(), "vice-dean"));
     }
 
     @Test
@@ -169,14 +173,14 @@ class EnrollmentAnonymizationTests {
         papers.saveAndFlush(new EnrollmentExamPaper(coded, Matier.ALGO));
 
         // Already assigned codes remain stable on retry.
-        assertEquals(0, codes.assignCodes(comp.getId()));
+        assertEquals(0, codes.assignCodes(comp.getId(), "vice-dean"));
         assertEquals("0000020", coded.getAnonymousCode());
 
         CompetitionEnrollment pending = enrollments.saveAndFlush(
                 new CompetitionEnrollment(comp, candidate()));
         assertEquals(org.springframework.http.HttpStatus.CONFLICT,
                 assertThrows(ResponseStatusException.class,
-                        () -> codes.assignCodes(comp.getId())).getStatusCode());
+                        () -> codes.assignCodes(comp.getId(), "vice-dean")).getStatusCode());
         assertNull(pending.getAnonymousCode());
     }
 
@@ -185,10 +189,10 @@ class EnrollmentAnonymizationTests {
         InfoConcour comp = competition(false);
         assertEquals(org.springframework.http.HttpStatus.CONFLICT,
                 assertThrows(ResponseStatusException.class,
-                    () -> codes.assignCodes(comp.getId())).getStatusCode());
+                    () -> codes.assignCodes(comp.getId(), "vice-dean")).getStatusCode());
         assertEquals(org.springframework.http.HttpStatus.NOT_FOUND,
                 assertThrows(ResponseStatusException.class,
-                    () -> codes.assignCodes(Long.MAX_VALUE)).getStatusCode());
+                    () -> codes.assignCodes(Long.MAX_VALUE, "vice-dean")).getStatusCode());
     }
 
     @Test
@@ -266,8 +270,56 @@ class EnrollmentAnonymizationTests {
 
     private InfoConcour competition(boolean published) {
         InfoConcour competition = new InfoConcour(2, "Anonymization", Matier.ALGO, Matier.EDL, new Date());
+        competition.setVd(owner("vice-dean"));
         if (published) competition.setResultsPublishedAt(Instant.now());
         return competitions.saveAndFlush(competition);
+    }
+
+    @Test
+    @WithMockUser(username = "vice-dean", roles = "VD")
+    void foreignCompetitionIsExcludedAndDirectAccessIsForbidden() throws Exception {
+        InfoConcour own = competition(false);
+        CompetitionEnrollment ownEnrollment = enrollments.saveAndFlush(new CompetitionEnrollment(own, candidate()));
+        InfoConcour foreign = new InfoConcour(2, "Foreign competition", Matier.ALGO, Matier.EDL, new Date());
+        foreign.setVd(owner("other-vice-dean"));
+        competitions.saveAndFlush(foreign);
+        Candidat foreignCandidate = candidate();
+        CompetitionEnrollment foreignEnrollment = enrollments.saveAndFlush(new CompetitionEnrollment(foreign, foreignCandidate));
+
+        String html = mvc.perform(get("/vd/enrollmentCodes"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(html.contains(ownEnrollment.getCandidate().getUsername()));
+        assertFalse(html.contains(foreignCandidate.getUsername()));
+        assertFalse(html.contains("Foreign competition"));
+        mvc.perform(get("/vd/enrollmentCodes").param("competitionId", foreign.getId().toString()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/vd/assignEnrollmentCodes").with(csrf())
+                .param("competitionId", foreign.getId().toString()))
+                .andExpect(status().isForbidden());
+        assertNull(foreignEnrollment.getAnonymousCode());
+        assertEquals(CompetitionPhase.REGISTRATION, foreign.effectivePhase());
+    }
+
+    @Test
+    void serviceRejectsForeignAndUnownedCompetitions() {
+        InfoConcour own = competition(false);
+        enrollments.saveAndFlush(new CompetitionEnrollment(own, candidate()));
+        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN,
+                assertThrows(ResponseStatusException.class, () -> codes.listCodes(own.getId(), "other-vice-dean")).getStatusCode());
+        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN,
+                assertThrows(ResponseStatusException.class, () -> codes.assignCodes(own.getId(), "other-vice-dean")).getStatusCode());
+        InfoConcour unowned = competitions.saveAndFlush(new InfoConcour(2, "Unowned", Matier.ALGO, Matier.EDL, new Date()));
+        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN,
+                assertThrows(ResponseStatusException.class, () -> codes.listCodes(unowned.getId(), "vice-dean")).getStatusCode());
+        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN,
+                assertThrows(ResponseStatusException.class, () -> codes.assignCodes(unowned.getId(), "vice-dean")).getStatusCode());
+    }
+
+    private VD owner(String username) {
+        return viceDeans.findByUsername(username).map(VD.class::cast).orElseGet(() ->
+                viceDeans.saveAndFlush(new VD(username, "test-password-12345", username + "@example.test",
+                        "Vice", "Dean", Role.VD, new Date())));
     }
 
     private Candidat candidate() {
