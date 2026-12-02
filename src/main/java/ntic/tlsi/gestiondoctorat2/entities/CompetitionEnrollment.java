@@ -35,12 +35,49 @@ public class CompetitionEnrollment {
     @Column(name = "anonymous_code", length = 7)
     private String anonymousCode;
 
+    public enum Eligibility { PENDING, ELIGIBLE, INELIGIBLE }
+    public enum Attendance { NOT_RECORDED, PRESENT, ABSENT }
+
+    // Nullable for existing enrollments: unknown is not an implicit approval.
+    @Enumerated(EnumType.STRING)
+    private Eligibility eligibility;
+
+    @Enumerated(EnumType.STRING)
+    private Attendance attendance;
+
+    public Eligibility getEligibility() {
+        return eligibility == null ? Eligibility.PENDING : eligibility;
+    }
+
+    public Attendance getAttendance() {
+        return attendance == null ? Attendance.NOT_RECORDED : attendance;
+    }
+
+    public void reviewEligibility(Eligibility decision) {
+        if (decision == null || decision == Eligibility.PENDING) {
+            throw new IllegalArgumentException("An eligibility decision is required");
+        }
+        if (getAttendance() != Attendance.NOT_RECORDED && getEligibility() != decision) {
+            throw new IllegalStateException("Eligibility cannot change after attendance is recorded");
+        }
+        eligibility = decision;
+    }
+
+    public void recordAttendance(Attendance decision) {
+        if (decision == null || decision == Attendance.NOT_RECORDED || getEligibility() != Eligibility.ELIGIBLE) {
+            throw new IllegalArgumentException("Attendance requires an eligible candidate and a decision");
+        }
+        attendance = decision;
+    }
+
     protected CompetitionEnrollment() {}
 
     public CompetitionEnrollment(InfoConcour competition, Candidat candidate) {
         this.competition = competition;
         this.candidate = candidate;
         this.registeredAt = Instant.now();
+        this.eligibility = Eligibility.PENDING;
+        this.attendance = Attendance.NOT_RECORDED;
     }
 
     public Long getId() { return id; }
