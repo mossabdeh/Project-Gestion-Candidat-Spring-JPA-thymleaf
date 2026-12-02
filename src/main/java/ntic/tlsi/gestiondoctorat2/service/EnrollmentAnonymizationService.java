@@ -36,10 +36,11 @@ public class EnrollmentAnonymizationService {
     }
 
     @Transactional
-    public int assignCodes(Long competitionId) {
+    public int assignCodes(Long competitionId, String username) {
         // Lock the competition so concurrent allocations cannot issue duplicates.
         InfoConcour competition = competitions.findLockedById(competitionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));
+        requireOwner(competition, username);
         if (competition.effectivePhase() == CompetitionPhase.PUBLISHED
                 || competition.effectivePhase() == CompetitionPhase.GRADING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is closed for code allocation");
@@ -92,13 +93,32 @@ public class EnrollmentAnonymizationService {
     }
 
     @Transactional(readOnly = true)
-    public List<EnrollmentCodeRow> listCodes(Long competitionId) {
+    public List<EnrollmentCodeRow> listCodes(Long competitionId, String username) {
+        InfoConcour competition = competitions.findById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));
+        requireOwner(competition, username);
         return enrollments.findByCompetition_IdOrderByIdAsc(competitionId).stream()
                 .map(enrollment -> new EnrollmentCodeRow(
                         enrollment.getCandidate().getId(),
                         enrollment.getCandidate().getUsername(),
                         enrollment.getAnonymousCode()))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<InfoConcour> ownedCompetitions(String username) {
+        if (username == null || username.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Competition owner required");
+        }
+        return competitions.findByVd_UsernameOrderByIdDesc(username);
+    }
+
+    private void requireOwner(InfoConcour competition, String username) {
+        if (username == null || username.isBlank() || competition.getVd() == null
+                || !username.equals(competition.getVd().getUsername())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only the competition owner may access anonymization");
+        }
     }
 
     public record EnrollmentCodeRow(Long candidateId, String username, String code) {}
