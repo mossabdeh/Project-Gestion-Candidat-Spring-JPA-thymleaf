@@ -51,12 +51,6 @@ public class vdController extends BaseController{
         this.serviceUser = serviceUser;
     }
 
-    private Optional<InfoConcour> chosenCompetition(Long competitionId) {
-        if (competitionId == null) return conRepo.findTopByOrderByIdDesc();
-        return Optional.of(conRepo.findById(competitionId)
-                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.NOT_FOUND, "Competition not found")));
-    }
 
     @GetMapping("/InfoConcourAdd")
     @PreAuthorize("hasRole('ROLE_VD')")
@@ -124,22 +118,29 @@ public class vdController extends BaseController{
 
     @GetMapping("/enrollmentCodes")
     @PreAuthorize("hasRole('ROLE_VD')")
-    public String enrollmentCodes(Model model,
+    public String enrollmentCodes(Model model, Authentication authentication,
                                   @RequestParam(name = "competitionId", required = false) Long competitionId) {
-        model.addAttribute("competitions", conRepo.findAll(org.springframework.data.domain.Sort.by(
-                org.springframework.data.domain.Sort.Direction.DESC, "id")));
-        chosenCompetition(competitionId).ifPresent(competition -> {
-            model.addAttribute("competition", competition);
-            model.addAttribute("enrollmentCodes",
-                    anonymizationService.listCodes(competition.getId()));
-        });
+        String username = authentication.getName();
+        List<InfoConcour> owned = anonymizationService.ownedCompetitions(username);
+        model.addAttribute("competitions", owned);
+        if (competitionId != null || !owned.isEmpty()) {
+            Long selectedId = competitionId != null ? competitionId : owned.get(0).getId();
+            // The service checks ownership before reading any identity mappings.
+            var rows = anonymizationService.listCodes(selectedId, username);
+            InfoConcour selected = owned.stream().filter(c -> c.getId().equals(selectedId))
+                    .findFirst().orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.FORBIDDEN, "Competition owner required"));
+            model.addAttribute("competition", selected);
+            model.addAttribute("enrollmentCodes", rows);
+        }
         return "VDEnrollmentCodes";
     }
 
     @PostMapping("/assignEnrollmentCodes")
     @PreAuthorize("hasRole('ROLE_VD')")
-    public String assignEnrollmentCodes(@RequestParam("competitionId") Long competitionId) {
-        anonymizationService.assignCodes(competitionId);
+    public String assignEnrollmentCodes(@RequestParam("competitionId") Long competitionId,
+                                        Authentication authentication) {
+        anonymizationService.assignCodes(competitionId, authentication.getName());
         return "redirect:/vd/enrollmentCodes?competitionId=" + competitionId;
     }
 
