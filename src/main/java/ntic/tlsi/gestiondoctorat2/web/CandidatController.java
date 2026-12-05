@@ -33,6 +33,8 @@ public class CandidatController extends BaseController{
     private final CandidatProfileService profileService;
     private final CandidateResultsReadService resultsReadService;
     private final CompetitionEnrollmentService enrollmentService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private ntic.tlsi.gestiondoctorat2.service.EnrollmentParticipationService participation;
 
     public CandidatController(CandidatRepo candidatRepo, InfoConRepo conRepo,
                               CandidatProfileService profileService,
@@ -63,6 +65,8 @@ public class CandidatController extends BaseController{
             model.addAttribute("enrolled", enrollmentService.isRegistered(
                     competition.getId(), authentication.getName()));
             model.addAttribute("registrationOpen", enrollmentService.registrationOpen(competition));
+            participation.candidateStatus(competition.getId(), authentication.getName())
+                    .ifPresent(status -> model.addAttribute("participationStatus", status));
         });
         return "CandidatConcourInfo";
     }

@@ -47,6 +47,9 @@ public class vdController extends BaseController{
     private ntic.tlsi.gestiondoctorat2.service.EnrollmentAnonymizationService anonymizationService;
 
     @Autowired
+    private ntic.tlsi.gestiondoctorat2.service.EnrollmentParticipationService participation;
+
+    @Autowired
     public vdController(ntic.tlsi.gestiondoctorat2.service.serviceUser serviceUser) {
         this.serviceUser = serviceUser;
     }
@@ -132,6 +135,8 @@ public class vdController extends BaseController{
                             org.springframework.http.HttpStatus.FORBIDDEN, "Competition owner required"));
             model.addAttribute("competition", selected);
             model.addAttribute("enrollmentCodes", rows);
+            model.addAttribute("decisionsOpen", participation.decisionsOpen(selected));
+            model.addAttribute("attendanceAvailable", participation.attendanceAvailable(selected));
         }
         return "VDEnrollmentCodes";
     }
@@ -141,6 +146,26 @@ public class vdController extends BaseController{
     public String assignEnrollmentCodes(@RequestParam("competitionId") Long competitionId,
                                         Authentication authentication) {
         anonymizationService.assignCodes(competitionId, authentication.getName());
+        return "redirect:/vd/enrollmentCodes?competitionId=" + competitionId;
+    }
+
+    @PostMapping("/reviewEligibility")
+    @PreAuthorize("hasRole('ROLE_VD')")
+    public String reviewEligibility(@RequestParam("competitionId") Long competitionId,
+                                    @RequestParam("enrollmentId") Long enrollmentId,
+                                    @RequestParam("decision") CompetitionEnrollment.Eligibility decision,
+                                    Authentication authentication) {
+        participation.review(competitionId, enrollmentId, authentication.getName(), decision);
+        return "redirect:/vd/enrollmentCodes?competitionId=" + competitionId;
+    }
+
+    @PostMapping("/recordAttendance")
+    @PreAuthorize("hasRole('ROLE_VD')")
+    public String recordAttendance(@RequestParam("competitionId") Long competitionId,
+                                   @RequestParam("enrollmentId") Long enrollmentId,
+                                   @RequestParam("decision") CompetitionEnrollment.Attendance decision,
+                                   Authentication authentication) {
+        participation.attend(competitionId, enrollmentId, authentication.getName(), decision);
         return "redirect:/vd/enrollmentCodes?competitionId=" + competitionId;
     }
 

@@ -101,7 +101,8 @@ public class EnrollmentAnonymizationService {
                 .map(enrollment -> new EnrollmentCodeRow(
                         enrollment.getCandidate().getId(),
                         enrollment.getCandidate().getUsername(),
-                        enrollment.getAnonymousCode()))
+                        enrollment.getAnonymousCode(), enrollment.getId(),
+                        enrollment.getEligibility(), enrollment.getAttendance()))
                 .toList();
     }
 
@@ -121,5 +122,6 @@ public class EnrollmentAnonymizationService {
         }
     }
 
-    public record EnrollmentCodeRow(Long candidateId, String username, String code) {}
+    public record EnrollmentCodeRow(Long candidateId, String username, String code, Long enrollmentId,
+                                    CompetitionEnrollment.Eligibility eligibility, CompetitionEnrollment.Attendance attendance) {}
 }

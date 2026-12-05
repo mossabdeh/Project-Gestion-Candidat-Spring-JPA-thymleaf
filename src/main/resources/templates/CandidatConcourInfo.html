@@ -41,6 +41,10 @@
     </dl>
     <div class="enrollment-status" role="status">
       <p th:if="${enrolled == true}"><strong>Registered</strong> — Your account is enrolled in this competition.</p>
+      <div th:if="${participationStatus != null}">
+        <p>Eligibility: <strong th:text="${participationStatus.eligibility}">Pending</strong></p>
+        <p>Exam attendance: <strong th:text="${participationStatus.attendance}">Not recorded</strong></p>
+      </div>
       <p th:if="${enrolled != true and registrationOpen != true}">Registration is currently closed.</p>
       <p th:if="${enrolled != true and registrationOpen == true}">You are not registered for this competition yet.</p>
     </div>

@@ -36,10 +36,28 @@
       </form>
       <p th:if="${#lists.isEmpty(enrollmentCodes)}" role="status">No candidates have registered for this competition yet.</p>
       <div class="table-responsive" th:unless="${#lists.isEmpty(enrollmentCodes)}">
-        <table class="table table-striped"><thead><tr><th>Candidate ID</th><th>Username</th><th>Competition code</th></tr></thead>
+        <table class="table table-striped"><thead><tr><th>Candidate ID</th><th>Username</th><th>Competition code</th><th>Eligibility</th><th>Attendance</th></tr></thead>
           <tbody><tr th:each="entry : ${enrollmentCodes}"><td th:text="${entry.candidateId}">1</td>
             <td th:text="${entry.username}">candidate</td>
-            <td th:text="${entry.code != null ? entry.code : 'Pending'}">Pending</td></tr></tbody>
+            <td th:text="${entry.code != null ? entry.code : 'Pending'}">Pending</td>
+            <td>
+              <span th:text="${entry.eligibility}">PENDING</span>
+              <form method="post" th:action="@{/vd/reviewEligibility}" th:if="${decisionsOpen and entry.attendance.name() == 'NOT_RECORDED'}">
+                <input type="hidden" name="competitionId" th:value="${competition.id}">
+                <input type="hidden" name="enrollmentId" th:value="${entry.enrollmentId}">
+                <button name="decision" value="ELIGIBLE" type="submit">Eligible</button>
+                <button name="decision" value="INELIGIBLE" type="submit">Ineligible</button>
+              </form>
+            </td>
+            <td>
+              <span th:text="${entry.attendance}">NOT_RECORDED</span>
+              <form method="post" th:action="@{/vd/recordAttendance}" th:if="${decisionsOpen and attendanceAvailable and entry.eligibility.name() == 'ELIGIBLE'}">
+                <input type="hidden" name="competitionId" th:value="${competition.id}">
+                <input type="hidden" name="enrollmentId" th:value="${entry.enrollmentId}">
+                <button name="decision" value="PRESENT" type="submit">Present</button>
+                <button name="decision" value="ABSENT" type="submit">Absent</button>
+              </form>
+            </td></tr></tbody>
         </table>
       </div>
       <p class="small text-muted">This is a new enrollment-scoped workflow. Legacy exam copy generation and grading still use Candidate-wide codes until migration is completed.</p>
