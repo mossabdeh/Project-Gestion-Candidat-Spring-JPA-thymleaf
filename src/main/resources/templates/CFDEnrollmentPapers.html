@@ -1,56 +1,44 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Enrollment exam preparation | Doctorat</title>
-  <link rel="stylesheet" th:href="@{/vendor/bootstrap/css/bootstrap.min.css}">
-</head>
-<body class="bg-light">
-<header class="bg-white border-bottom p-3">
-  <div class="container d-flex justify-content-between align-items-center">
-    <a class="fw-bold text-decoration-none" th:href="@{/cfdPage}">Doctorat · CFD</a>
-    <form method="post" th:action="@{/logout}"><button type="submit" class="btn btn-outline-secondary">Logout</button></form>
-  </div>
-</header>
-<main class="container py-5">
-  <a th:href="@{/cfdPage}">Back to CFD dashboard</a>
-  <h1 class="h3 mt-3">Competition exam preparation</h1>
-  <a class="btn btn-outline-success mb-3" th:href="@{/cfd/enrollmentResults(competitionId=${competition != null ? competition.id : null})}">4. Validate and publish competition results</a>
-  <form method="get" th:action="@{/cfd/enrollmentPapers}" class="mb-3" th:if="${not #lists.isEmpty(competitions)}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{CandidateTemplate}">
+<head><title>Exam preparation | Doctorat</title></head>
+<body><section layout:fragment="candidateContent" class="portal-workflow">
+<nav class="breadcrumb" aria-label="Breadcrumb"><a th:href="@{/cfdPage}">Dashboard</a><span aria-hidden="true">/</span><span aria-current="page">Exam preparation</span></nav>
+<header class="page-intro"><span class="eyebrow">CFD WORKSPACE</span><h1>Exam preparation</h1></header>
+  <a class="button button-outline" th:href="@{/cfd/enrollmentResults(competitionId=${competition != null ? competition.id : null})}">Review competition results</a>
+  <form method="get" th:action="@{/cfd/enrollmentPapers}" class="portal-filter" th:if="${not #lists.isEmpty(competitions)}">
     <label for="competitionId">Choose competition</label>
-    <select id="competitionId" name="competitionId" onchange="this.form.submit()">
+    <select id="competitionId" name="competitionId">
       <option th:each="item : ${competitions}" th:value="${item.id}"
               th:selected="${competition != null and item.id == competition.id}"
               th:text="|${item.specialite} (#${item.id})|"></option>
     </select>
-    <button type="submit">View</button>
+    <button type="submit" class="button button-outline">View</button>
   </form>
-  <p class="text-muted">Prepare papers and teacher assignments for registered candidates with anonymization codes.</p>
-  <div class="alert alert-info" th:if="${competition == null}" role="status">Create a competition before preparing papers.</div>
-  <section class="card" th:if="${competition != null}">
-    <div class="card-body">
-      <h2 class="h5" th:text="${competition.specialite}">Current competition</h2>
-      <p th:if="${competition.resultsPublishedAt != null}" class="alert alert-secondary">This competition is closed.</p>
-      <div class="d-flex flex-wrap gap-2" th:if="${competition.resultsPublishedAt == null}">
+  <p class="portal-hint">Prepare papers and teacher assignments for registered candidates with anonymization codes.</p>
+  <div class="portal-notice" th:if="${competition == null}" role="status">Create a competition before preparing papers.</div>
+  <section class="detail-panel" th:if="${competition != null}">
+    <div class="portal-body">
+      <h2 class="portal-heading" th:text="${competition.specialite}">Current competition</h2>
+      <p th:if="${competition.resultsPublishedAt != null}" class="portal-notice">This competition is closed.</p>
+      <div class="panel-actions" th:if="${competition.resultsPublishedAt == null}">
         <form method="post" th:action="@{/cfd/initEnrollmentPapers}">
           <input type="hidden" name="competitionId" th:value="${competition.id}">
-          <button type="submit" class="btn btn-primary">1. Initialize enrollment papers</button>
+          <button type="submit" class="button button-primary">1. Initialize enrollment papers</button>
         </form>
         <form method="post" th:action="@{/cfd/initEnrollmentCorrections}">
           <input type="hidden" name="competitionId" th:value="${competition.id}">
-          <button type="submit" class="btn btn-outline-primary">2. Assign qualified teachers</button>
+          <button type="submit" class="button button-outline">2. Assign qualified teachers</button>
         </form>
       </div>
       <form method="post" th:action="@{/cfd/assignEnrollmentThirdMarkers}"
             th:if="${competition.resultsPublishedAt == null}">
           <input type="hidden" name="competitionId" th:value="${competition.id}">
-          <button type="submit" class="btn btn-outline-warning mt-2">3. Assign third markers where grades differ by 3 or more</button>
+          <button type="submit" class="button button-outline">3. Assign third markers where grades differ by 3 or more</button>
         </form>
-      <p class="small text-muted mt-3">Assign registration codes in the Vice Dean workflow first. Repeat actions safely: existing records are preserved.</p>
-      <p class="alert alert-warning">This is the new enrollment model. Use the new enrollment results publication screen for these papers. Legacy result publication remains separate.</p>
-      <div class="table-responsive">
-        <table class="table" th:if="${not #lists.isEmpty(papers)}">
+      <p class="portal-hint">Assign registration codes in the Vice Dean workflow first. Repeat actions safely: existing records are preserved.</p>
+      
+      <div class="portal-table-wrap" th:unless="${#lists.isEmpty(papers)}">
+        <table class="portal-table" th:if="${not #lists.isEmpty(papers)}">
           <thead><tr><th>Paper ID</th><th>Anonymous code</th><th>Subject</th><th>Assigned teachers</th></tr></thead>
           <tbody><tr th:each="paper : ${papers}">
             <td th:text="${paper.paperId}">1</td>
@@ -59,10 +47,9 @@
             <td th:text="${paper.assignedTeachers}">2</td>
           </tr></tbody>
         </table>
-        <p th:if="${#lists.isEmpty(papers)}" role="status">No enrollment papers have been initialized yet.</p>
       </div>
+      <p th:if="${#lists.isEmpty(papers)}" class="portal-notice" role="status">No enrollment papers have been initialized yet.</p>
     </div>
   </section>
-</main>
-</body>
-</html>
+
+</section></body></html>

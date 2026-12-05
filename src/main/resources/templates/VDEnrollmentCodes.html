@@ -1,42 +1,32 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Competition anonymization | Doctorat</title>
-  <link rel="stylesheet" th:href="@{/vendor/bootstrap/css/bootstrap.min.css}">
-</head>
-<body class="bg-light">
-<header class="bg-white border-bottom p-3"><div class="container d-flex justify-content-between align-items-center">
-  <a th:href="@{/vdPage}" class="fw-bold text-decoration-none">Doctorat · Vice Dean</a>
-  <form method="post" th:action="@{/logout}"><button type="submit" class="btn btn-outline-secondary">Logout</button></form>
-</div></header>
-<main class="container py-5">
-  <div class="mb-4"><a th:href="@{/vdPage}">Back to dashboard</a><h1 class="h3 mt-3">Competition anonymization codes</h1>
-    <p class="text-muted">Codes are scoped to individual competition registrations and are not published to candidates here.</p></div>
-  <form method="get" th:action="@{/vd/enrollmentCodes}" class="mb-3" th:if="${not #lists.isEmpty(competitions)}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{CandidateTemplate}">
+<head><title>Manage competitions | Doctorat</title></head>
+<body><section layout:fragment="candidateContent" class="portal-workflow">
+<nav class="breadcrumb" aria-label="Breadcrumb"><a th:href="@{/vdPage}">Dashboard</a><span aria-hidden="true">/</span><span aria-current="page">Manage competitions</span></nav>
+<header class="page-intro"><span class="eyebrow">VICE DEAN WORKSPACE</span><h1>Manage competitions</h1><p>Codes are scoped to individual competition registrations and are not published to candidates here.</p></header>
+  <form method="get" th:action="@{/vd/enrollmentCodes}" class="portal-filter" th:if="${not #lists.isEmpty(competitions)}">
     <label for="competitionId">Choose competition</label>
-    <select id="competitionId" name="competitionId" onchange="this.form.submit()">
+    <select id="competitionId" name="competitionId">
       <option th:each="item : ${competitions}" th:value="${item.id}"
               th:selected="${competition != null and item.id == competition.id}"
               th:text="|${item.specialite} (#${item.id})|"></option>
     </select>
-    <button type="submit">View</button>
+    <button type="submit" class="button button-outline">View</button>
   </form>
-  <div th:if="${competition == null}" class="alert alert-info" role="status">No competition is configured.</div>
-  <section th:if="${competition != null}" class="card">
-    <div class="card-body">
-      <h2 class="h5" th:text="${competition.specialite}">Competition</h2>
-      <a class="btn btn-outline-secondary mb-3" th:if="${competition.effectivePhase().name() == 'REGISTRATION' and #lists.isEmpty(enrollmentCodes) and competition.vd != null and competition.vd.username == #authentication.name}" th:href="@{/vd/editCompetition(id=${competition.id})}">Edit competition setup</a>
-      <p th:if="${competition.resultsPublishedAt != null}" class="alert alert-secondary">This competition is closed.</p>
+  <div th:if="${competition == null}" class="portal-notice" role="status">No competition is configured.</div>
+  <section th:if="${competition != null}" class="detail-panel">
+    <div class="portal-body">
+      <h2 class="portal-heading" th:text="${competition.specialite}">Competition</h2>
+      <a class="button button-outline" th:if="${competition.effectivePhase().name() == 'REGISTRATION' and #lists.isEmpty(enrollmentCodes) and competition.vd != null and competition.vd.username == #authentication.name}" th:href="@{/vd/editCompetition(id=${competition.id})}">Edit competition setup</a>
+      <p th:if="${competition.resultsPublishedAt != null}" class="portal-notice">This competition is closed.</p>
       <form method="post" th:action="@{/vd/assignEnrollmentCodes}"
             th:if="${competition.resultsPublishedAt == null and not #lists.isEmpty(enrollmentCodes)}">
         <input type="hidden" name="competitionId" th:value="${competition.id}">
-        <button type="submit" class="btn btn-primary mb-3">Assign missing registration codes</button>
+        <button type="submit" class="button button-primary">Assign missing registration codes</button>
       </form>
       <p th:if="${#lists.isEmpty(enrollmentCodes)}" role="status">No candidates have registered for this competition yet.</p>
-      <div class="table-responsive" th:unless="${#lists.isEmpty(enrollmentCodes)}">
-        <table class="table table-striped"><thead><tr><th>Candidate ID</th><th>Username</th><th>Competition code</th><th>Eligibility</th><th>Attendance</th></tr></thead>
+      <div class="portal-table-wrap" th:unless="${#lists.isEmpty(enrollmentCodes)}">
+        <table class="portal-table"><thead><tr><th>Candidate ID</th><th>Username</th><th>Competition code</th><th>Eligibility</th><th>Attendance</th></tr></thead>
           <tbody><tr th:each="entry : ${enrollmentCodes}"><td th:text="${entry.candidateId}">1</td>
             <td th:text="${entry.username}">candidate</td>
             <td th:text="${entry.code != null ? entry.code : 'Pending'}">Pending</td>
@@ -45,8 +35,8 @@
               <form method="post" th:action="@{/vd/reviewEligibility}" th:if="${decisionsOpen and entry.attendance.name() == 'NOT_RECORDED'}">
                 <input type="hidden" name="competitionId" th:value="${competition.id}">
                 <input type="hidden" name="enrollmentId" th:value="${entry.enrollmentId}">
-                <button name="decision" value="ELIGIBLE" type="submit">Eligible</button>
-                <button name="decision" value="INELIGIBLE" type="submit">Ineligible</button>
+                <button class="button button-outline" name="decision" value="ELIGIBLE" type="submit">Eligible</button>
+                <button class="button button-outline" name="decision" value="INELIGIBLE" type="submit">Ineligible</button>
               </form>
             </td>
             <td>
@@ -54,15 +44,14 @@
               <form method="post" th:action="@{/vd/recordAttendance}" th:if="${decisionsOpen and attendanceAvailable and entry.eligibility.name() == 'ELIGIBLE'}">
                 <input type="hidden" name="competitionId" th:value="${competition.id}">
                 <input type="hidden" name="enrollmentId" th:value="${entry.enrollmentId}">
-                <button name="decision" value="PRESENT" type="submit">Present</button>
-                <button name="decision" value="ABSENT" type="submit">Absent</button>
+                <button class="button button-outline" name="decision" value="PRESENT" type="submit">Present</button>
+                <button class="button button-outline" name="decision" value="ABSENT" type="submit">Absent</button>
               </form>
             </td></tr></tbody>
         </table>
       </div>
-      <p class="small text-muted">This is a new enrollment-scoped workflow. Legacy exam copy generation and grading still use Candidate-wide codes until migration is completed.</p>
+      
     </div>
   </section>
-</main>
-</body>
-</html>
+
+</section></body></html>

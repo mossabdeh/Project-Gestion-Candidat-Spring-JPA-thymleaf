@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
-      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Candidate Portal | Doctorat</title>
+  <title>Doctorat portal</title>
   <link rel="icon" th:href="@{/img/favicon.png}">
   <link rel="stylesheet" th:href="@{/css/candidate.css}">
 </head>
@@ -12,11 +12,30 @@
   <a class="skip-to-content" href="#candidate-main">Skip to content</a>
   <header class="candidate-header">
     <div class="header-inner">
-      <a class="candidate-brand" th:href="@{/candidatPage}">Doctorat<span class="brand-accent">.</span></a>
+      <a class="candidate-brand" sec:authorize="hasRole('CANDIDAT')" th:href="@{/candidatPage}">Doctorat<span class="brand-accent">.</span></a>
+      <a class="candidate-brand" sec:authorize="hasRole('VD')" th:href="@{/vdPage}">Doctorat<span class="brand-accent">.</span></a>
+      <a class="candidate-brand" sec:authorize="hasRole('CFD')" th:href="@{/cfdPage}">Doctorat<span class="brand-accent">.</span></a>
+      <a class="candidate-brand" sec:authorize="hasRole('ENSEIGNANT')" th:href="@{/enseignantPage}">Doctorat<span class="brand-accent">.</span></a>
       <nav class="candidate-nav" aria-label="Main navigation">
-        <a th:href="@{/candidatPage}">Home</a>
-        <a th:href="@{/candidat/getConcourInfo}">Competition details</a>
-        <a th:href="@{/candidat/ResultatCandidat}">My results</a>
+        <th:block sec:authorize="hasRole('CANDIDAT')">
+          <a th:href="@{/candidatPage}">Home</a>
+          <a th:href="@{/candidat/getConcourInfo}">Competition details</a>
+          <a th:href="@{/candidat/ResultatCandidat}">My results</a>
+        </th:block>
+        <th:block sec:authorize="hasRole('VD')">
+          <a th:href="@{/vdPage}">Home</a>
+          <a th:href="@{/vd/InfoConcourAdd}">Create competition</a>
+          <a th:href="@{/vd/enrollmentCodes}">Manage competitions</a>
+        </th:block>
+        <th:block sec:authorize="hasRole('CFD')">
+          <a th:href="@{/cfdPage}">Home</a>
+          <a th:href="@{/cfd/enrollmentPapers}">Exam preparation</a>
+          <a th:href="@{/cfd/enrollmentResults}">Results</a>
+        </th:block>
+        <th:block sec:authorize="hasRole('ENSEIGNANT')">
+          <a th:href="@{/enseignantPage}">Home</a>
+          <a th:href="@{/enseignant/enrollmentGrades}">My corrections</a>
+        </th:block>
       </nav>
       <div class="header-account">
         <span class="signed-in" th:text="${#authentication.name}">Candidate</span>
@@ -27,6 +46,6 @@
   <main id="candidate-main" class="candidate-main" tabindex="-1">
     <section layout:fragment="candidateContent"></section>
   </main>
-  <footer class="candidate-footer">Doctorat · Candidate portal</footer>
+  <footer class="candidate-footer">Doctorat · Academic portal</footer>
 </body>
 </html>
