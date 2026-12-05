@@ -12,7 +12,10 @@
   <a class="skip-to-content" href="#candidate-main">Skip to content</a>
   <header class="candidate-header">
     <div class="header-inner">
-      <a class="candidate-brand" th:href="@{/}">Doctorat<span class="brand-accent">.</span></a>
+      <a class="candidate-brand" sec:authorize="hasRole('CANDIDAT')" th:href="@{/candidatPage}">Doctorat<span class="brand-accent">.</span></a>
+      <a class="candidate-brand" sec:authorize="hasRole('VD')" th:href="@{/vdPage}">Doctorat<span class="brand-accent">.</span></a>
+      <a class="candidate-brand" sec:authorize="hasRole('CFD')" th:href="@{/cfdPage}">Doctorat<span class="brand-accent">.</span></a>
+      <a class="candidate-brand" sec:authorize="hasRole('ENSEIGNANT')" th:href="@{/enseignantPage}">Doctorat<span class="brand-accent">.</span></a>
       <nav class="candidate-nav" aria-label="Main navigation">
         <th:block sec:authorize="hasRole('CANDIDAT')">
           <a th:href="@{/candidatPage}">Home</a>
