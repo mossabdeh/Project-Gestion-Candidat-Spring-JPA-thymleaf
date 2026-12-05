@@ -16,7 +16,7 @@
   </form>
   <p class="portal-hint">Prepare papers and teacher assignments for registered candidates with anonymization codes.</p>
   <div class="portal-notice" th:if="${competition == null}" role="status">Create a competition before preparing papers.</div>
-  <section class="portal-body" th:if="${competition != null}">
+  <section class="detail-panel" th:if="${competition != null}">
     <div class="portal-body">
       <h2 class="portal-heading" th:text="${competition.specialite}">Current competition</h2>
       <p th:if="${competition.resultsPublishedAt != null}" class="portal-notice">This competition is closed.</p>
@@ -37,7 +37,7 @@
         </form>
       <p class="portal-hint">Assign registration codes in the Vice Dean workflow first. Repeat actions safely: existing records are preserved.</p>
       
-      <div class="portal-table-wrap">
+      <div class="portal-table-wrap" th:unless="${#lists.isEmpty(papers)}">
         <table class="portal-table" th:if="${not #lists.isEmpty(papers)}">
           <thead><tr><th>Paper ID</th><th>Anonymous code</th><th>Subject</th><th>Assigned teachers</th></tr></thead>
           <tbody><tr th:each="paper : ${papers}">
@@ -47,8 +47,8 @@
             <td th:text="${paper.assignedTeachers}">2</td>
           </tr></tbody>
         </table>
-        <p th:if="${#lists.isEmpty(papers)}" role="status">No enrollment papers have been initialized yet.</p>
       </div>
+      <p th:if="${#lists.isEmpty(papers)}" class="portal-notice" role="status">No enrollment papers have been initialized yet.</p>
     </div>
   </section>
 
